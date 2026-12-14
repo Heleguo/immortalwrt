@@ -5737,6 +5737,27 @@ VOID rx_data_frm_announce(
 
 	/* non-EAP frame */
 	if (!RTMPCheckWPAframe(pAd, pEntry, pData, data_len, wdev_idx, eth_frame)) {
+#ifdef CONFIG_AP_SUPPORT
+		/*
+		 * Drop non-EAPOL data from an associated station until its
+		 * 802.1X port is actually secured, regardless of the
+		 * PrivacyFilter value.
+		 */
+		if ((pEntry->wdev->wdev_type == WDEV_TYPE_AP ||
+		     pEntry->wdev->wdev_type == WDEV_TYPE_GO) &&
+		    IS_ENTRY_CLIENT(pEntry)) {
+			STA_TR_ENTRY *tr_entry = &pAd->tr_ctl.tr_entry[pEntry->wcid];
+
+			if (tr_entry && (tr_entry->PortSecured != WPA_802_1X_PORT_SECURED)) {
+				MTWF_LOG(DBG_CAT_RX, DBG_SUBCAT_ALL, DBG_LVL_WARN,
+					 ("%s(): drop unsecured non-EAP frame from "MACSTR"\n",
+					 __func__, MAC2STR(pEntry->Addr)));
+				RELEASE_NDIS_PACKET(pAd, pRxBlk->pRxPacket, NDIS_STATUS_FAILURE);
+				return;
+			}
+		}
+#endif /* CONFIG_AP_SUPPORT */
+
 		if (RX_BLK_TEST_FLAG(pRxBlk, fRX_CM) && FC && (FC->Type == FC_TYPE_DATA) && (pRxBlk->DataSize) && (FC->Wep)) {
 			MTWF_LOG(DBG_CAT_RX, DBG_SUBCAT_ALL, DBG_LVL_WARN, ("%s: CM, wcid=%d\n",
 				__func__, pRxBlk->wcid));
